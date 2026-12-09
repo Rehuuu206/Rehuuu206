@@ -1,0 +1,73 @@
+{
+  "Rehuuu206/OSTEO": {
+    "archived": false,
+    "description": "Osteoarthritis",
+    "fetched_at": "2026-12-09",
+    "fork": false,
+    "language": "TypeScript",
+    "languages": {
+      "CSS": 2611,
+      "HTML": 1297,
+      "TypeScript": 524996
+    },
+    "name": "OSTEO",
+    "pushed_at": "2026-09-29T06:31:32Z",
+    "size": 1560,
+    "stars": 0,
+    "url": "https://github.com/Rehuuu206/OSTEO"
+  },
+  "Rehuuu206/RevenueAI": {
+    "archived": false,
+    "description": null,
+    "fetched_at": "2026-12-09",
+    "fork": false,
+    "language": "TypeScript",
+    "languages": {
+      "CSS": 488,
+      "JavaScript": 559,
+      "TypeScript": 3899
+    },
+    "name": "RevenueAI",
+    "pushed_at": "2026-11-03T03:51:32Z",
+    "size": 64,
+    "stars": 0,
+    "url": "https://github.com/Rehuuu206/RevenueAI"
+  },
+  "Rehuuu206/portfolio07": {
+    "archived": false,
+    "description": null,
+    "fetched_at": "2026-12-09",
+    "fork": false,
+    "language": "TypeScript",
+    "languages": {
+      "CSS": 4391,
+      "HTML": 1932,
+      "JavaScript": 846,
+      "TypeScript": 224310
+    },
+    "name": "portfolio07",
+    "pushed_at": "2026-01-10T16:15:52Z",
+    "size": 2935,
+    "stars": 0,
+    "url": "https://github.com/Rehuuu206/portfolio07"
+  },
+  "Rehuuu206/truckmanagement": {
+    "archived": false,
+    "description": null,
+    "fetched_at": "2026-12-09",
+    "fork": false,
+    "language": "TypeScript",
+    "languages": {
+      "CSS": 4084,
+      "HTML": 357,
+      "JavaScript": 273,
+      "Python": 2644,
+      "TypeScript": 137564
+    },
+    "name": "truckmanagement",
+    "pushed_at": "2026-08-28T04:38:43Z",
+    "size": 83,
+    "stars": 1,
+    "url": "https://github.com/Rehuuu206/truckmanagement"
+  }
+}

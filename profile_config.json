@@ -1,0 +1,90 @@
+{
+  "identity": {
+    "name": "Rehan Mulla",
+    "username": "Rehuuu206",
+    "headline": "Full-Stack Developer | AI/ML Enthusiast | Entrepreneur",
+    "positioning": "Developer + Startup Founder",
+    "location": "India",
+    "status": "Building practical software · exploring AI/ML & startups",
+    "footer_prompt": "rehan@github:~$ building real-world software"
+  },
+  "profile": {
+    "Role": "Developer + Startup Founder",
+    "Focus": "Full-Stack Dev, AI/ML & Automation",
+    "About": "Building practical technology products"
+  },
+  "skills": [
+    {
+      "label": "Languages",
+      "value": "TypeScript, JavaScript, Python, HTML, CSS"
+    },
+    {
+      "label": "Frontend & Backend",
+      "value": "React, Next.js, Node.js, Supabase"
+    },
+    {
+      "label": "Exploring",
+      "value": "Java, C, SQL · AI/ML & Automation"
+    },
+    {
+      "label": "Interests",
+      "value": "AI, ML, Full-Stack Dev, Software Eng, Startups"
+    }
+  ],
+  "projects": {
+    "featured": [
+      "RevenueAI"
+    ],
+    "exclude": [
+      "MATLYNX"
+    ],
+    "include_forks": false,
+    "max_display": 4,
+    "descriptions": {
+      "RevenueAI": "Next.js + TypeScript web project",
+      "truckmanagement": "React + TypeScript + Python web app",
+      "portfolio07": "React + TypeScript + Supabase site"
+    }
+  },
+  "contact": {
+    "github": "Rehuuu206",
+    "github_url": "https://github.com/Rehuuu206",
+    "linkedin": "rehan-mulla-279717271",
+    "linkedin_url": "https://www.linkedin.com/in/rehan-mulla-279717271",
+    "email": "your.email@example.com",
+    "email_confirmed": false
+  },
+  "themes": {
+    "dark": {
+      "bg": "#070b14",
+      "surface": "#0d1526",
+      "frame": "#1e3357",
+      "text": "#f0f6fc",
+      "key": "#79c0ff",
+      "value": "#ffffff",
+      "muted": "#8b9ec2",
+      "accent": "#3b82f6",
+      "track": "#13213c",
+      "badge": "#0d1526",
+      "art": "#8fa8c8",
+      "art_tile": "#070b14",
+      "cursor": "#60a5fa"
+    },
+    "light": {
+      "bg": "#ffffff",
+      "surface": "#f1f5f9",
+      "frame": "#cbd5e1",
+      "text": "#0f172a",
+      "key": "#1e3a8a",
+      "value": "#020617",
+      "muted": "#475569",
+      "accent": "#2563eb",
+      "track": "#e2e8f0",
+      "badge": "#f8fafc",
+      "art": "#334155",
+      "art_tile": "#070b14",
+      "art_tile_text": "#8fa8c8",
+      "cursor": "#2563eb"
+    }
+  }
+}

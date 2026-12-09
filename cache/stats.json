@@ -1,0 +1,60 @@
+{
+  "updated": "2026-12-09",
+  "repos": 4,
+  "stars": 1,
+  "followers": 3,
+  "following": 6,
+  "contributions": 11,
+  "latest_push": "2026-11-03",
+  "recent_repo": "RevenueAI (TypeScript)",
+  "langs": [
+    [
+      "TypeScript",
+      97.86,
+      "#3178c6"
+    ],
+    [
+      "CSS",
+      1.27,
+      "#663399"
+    ],
+    [
+      "HTML",
+      0.39,
+      "#e34c26"
+    ],
+    [
+      "Python",
+      0.29,
+      "#3572A5"
+    ],
+    [
+      "JavaScript",
+      0.18,
+      "#f1e05a"
+    ]
+  ],
+  "selected_projects": [
+    {
+      "name": "RevenueAI",
+      "description": "Next.js + TypeScript web project",
+      "url": "https://github.com/Rehuuu206/RevenueAI"
+    },
+    {
+      "name": "truckmanagement",
+      "description": "React + TypeScript + Python web app \u00b7 1\u2605",
+      "url": "https://github.com/Rehuuu206/truckmanagement"
+    },
+    {
+      "name": "OSTEO",
+      "description": "Osteoarthritis",
+      "url": "https://github.com/Rehuuu206/OSTEO"
+    },
+    {
+      "name": "portfolio07",
+      "description": "React + TypeScript + Supabase site",
+      "url": "https://github.com/Rehuuu206/portfolio07"
+    }
+  ],
+  "source": "rest"
+}
