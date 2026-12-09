@@ -1,12 +1,16 @@
 {
   "updated": "2026-12-09",
+  "age": "20y 2m 2d",
   "repos": 5,
   "stars": 1,
   "followers": 3,
-  "following": 6,
-  "contributions": 14,
-  "latest_push": "2026-11-03",
-  "recent_repo": "RevenueAI (TypeScript)",
+  "contributions": 16,
+  "streak": 1,
+  "best": 1,
+  "commits": 11,
+  "loc_add": 43563,
+  "loc_del": 722,
+  "loc": 42841,
   "langs": [
     [
       "TypeScript",
@@ -37,12 +41,12 @@
   "selected_projects": [
     {
       "name": "RevenueAI",
-      "description": "Next.js + TypeScript web project",
+      "description": "Next.js + TypeScript web app",
       "url": "https://github.com/Rehuuu206/RevenueAI"
     },
     {
       "name": "truckmanagement",
-      "description": "React + TypeScript + Python web app \u00b7 1\u2605",
+      "description": "React + TypeScript + Python app",
       "url": "https://github.com/Rehuuu206/truckmanagement"
     },
     {
@@ -52,9 +56,9 @@
     },
     {
       "name": "portfolio07",
-      "description": "React + TypeScript + Supabase site",
+      "description": "React + TypeScript + Supabase",
       "url": "https://github.com/Rehuuu206/portfolio07"
     }
   ],
-  "source": "rest"
+  "source": "graphql"
 }

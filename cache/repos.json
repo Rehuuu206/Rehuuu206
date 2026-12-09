@@ -1,9 +1,13 @@
 {
   "Rehuuu206/OSTEO": {
+    "add": 12956,
     "archived": false,
+    "commits": 3,
+    "del": 15,
     "description": "Osteoarthritis",
     "fetched_at": "2026-12-09",
     "fork": false,
+    "head": 3,
     "language": "TypeScript",
     "languages": {
       "CSS": 2611,
@@ -17,25 +21,33 @@
     "url": "https://github.com/Rehuuu206/OSTEO"
   },
   "Rehuuu206/Rehuuu206": {
+    "add": 2434,
     "archived": false,
+    "commits": 4,
+    "del": 685,
     "description": null,
     "fetched_at": "2026-12-09",
     "fork": false,
+    "head": 7,
     "language": "Python",
     "languages": {
       "Python": 37973
     },
     "name": "Rehuuu206",
-    "pushed_at": "2026-12-09T09:38:36Z",
+    "pushed_at": "2026-12-09T10:00:58Z",
     "size": 0,
     "stars": 0,
     "url": "https://github.com/Rehuuu206/Rehuuu206"
   },
   "Rehuuu206/RevenueAI": {
+    "add": 7090,
     "archived": false,
+    "commits": 1,
+    "del": 0,
     "description": null,
     "fetched_at": "2026-12-09",
     "fork": false,
+    "head": 1,
     "language": "TypeScript",
     "languages": {
       "CSS": 488,
@@ -49,10 +61,14 @@
     "url": "https://github.com/Rehuuu206/RevenueAI"
   },
   "Rehuuu206/portfolio07": {
+    "add": 14735,
     "archived": false,
+    "commits": 1,
+    "del": 0,
     "description": null,
     "fetched_at": "2026-12-09",
     "fork": false,
+    "head": 1,
     "language": "TypeScript",
     "languages": {
       "CSS": 4391,
@@ -67,10 +83,14 @@
     "url": "https://github.com/Rehuuu206/portfolio07"
   },
   "Rehuuu206/truckmanagement": {
+    "add": 6348,
     "archived": false,
+    "commits": 2,
+    "del": 22,
     "description": null,
     "fetched_at": "2026-12-09",
     "fork": false,
+    "head": 2,
     "language": "TypeScript",
     "languages": {
       "CSS": 4084,
