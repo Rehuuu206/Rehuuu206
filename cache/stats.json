@@ -3,7 +3,7 @@
   "repos": 5,
   "stars": 1,
   "followers": 3,
-  "following": 5,
+  "following": 6,
   "contributions": 14,
   "latest_push": "2026-11-03",
   "recent_repo": "RevenueAI (TypeScript)",
@@ -56,5 +56,5 @@
       "url": "https://github.com/Rehuuu206/portfolio07"
     }
   ],
-  "source": "graphql"
+  "source": "rest"
 }

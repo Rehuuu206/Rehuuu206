@@ -41,7 +41,7 @@ API_BASE = "https://api.github.com"
 W, H = 1240, 960
 DIVIDER_X = 596
 ART_X, ART_Y = 24, 24
-ART_MAX_W = DIVIDER_X - ART_X - 16
+ART_MAX_W = 548
 ART_MAX_H = H - ART_Y * 2
 DEFAULT_ART_SIZE = 4.3
 DEFAULT_ART_LEADING = 5.85
@@ -52,7 +52,7 @@ RIGHT_EDGE = PANEL_X + PANEL_W
 PAD_TOP = 34
 
 BODY = 17.5
-ADVANCE = BODY * 0.56
+ADVANCE = BODY * 0.605
 ROW = 22.5
 
 STYLE = """@font-face {{
@@ -63,7 +63,7 @@ STYLE = """@font-face {{
 }}
 text, tspan {{ white-space: pre; }}
 a {{ text-decoration: none; }}
-.section {{ letter-spacing: 2.2px; font-weight: 600; }}
+.section {{ letter-spacing: 2.0px; }}
 @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
 .cursor {{ animation: blink 1.1s steps(1, end) infinite; }}
 @keyframes pulse {{ 0%, 100% {{ opacity: .35; }} 50% {{ opacity: 1; }} }}
@@ -167,16 +167,19 @@ def load_art(invert: bool = False) -> list[str]:
 
 
 def art_geometry(rows: list[str]) -> tuple[float, float]:
-    """Preserve original portrait dimensions when standard, or fit safely inside left pane."""
+    """Fit ASCII portrait cleanly inside left pane (width and full height)."""
     max_cols = max((len(r) for r in rows), default=1)
     n_rows = max(len(rows), 1)
-    # Default 4.3 / 5.85 matches the canonical 153x230 portrait canvas cleanly.
-    est_w = max_cols * DEFAULT_ART_SIZE * 0.56
-    est_h = n_rows * DEFAULT_ART_LEADING
+    char_advance_ratio = 0.605
+    est_w = max_cols * DEFAULT_ART_SIZE * char_advance_ratio
+    est_h = (n_rows - 1) * DEFAULT_ART_LEADING
     if est_w <= ART_MAX_W and est_h <= ART_MAX_H:
         return DEFAULT_ART_SIZE, DEFAULT_ART_LEADING
-    scale = min(ART_MAX_W / max(est_w, 1.0), ART_MAX_H / max(est_h, 1.0))
-    return round(DEFAULT_ART_SIZE * scale, 2), round(DEFAULT_ART_LEADING * scale, 2)
+    font_size = min(DEFAULT_ART_SIZE, ART_MAX_W / max(max_cols * char_advance_ratio, 1.0))
+    leading = ART_MAX_H / max(n_rows - 1, 1)
+    # Keep portrait cell aspect natural (1.25x..1.65x of font_size) while filling height
+    leading = max(font_size * 1.25, min(leading, font_size * 1.65))
+    return round(font_size, 2), round(leading, 2)
 
 
 def art_block(rows: list[str], colour: str) -> str:
@@ -235,14 +238,16 @@ def kv(key: str, value: str, value_col: int, t: dict[str, str], key_col: int = 0
 def section(label: str, t: dict[str, str]) -> str:
     """Render a section heading followed by a panel-width horizontal rule."""
     clean_label = label.upper()
-    total_cols = PANEL_W / ADVANCE
-    rule_cols = max(4, int(total_cols - len(clean_label) - 3))
+    label_w = len(clean_label) * (ADVANCE + 2.0) + 10.0
+    rule_x = round(PANEL_X + label_w, 1)
+    rule_w = max(24.0, round(RIGHT_EDGE - rule_x, 1))
+    rule_chars = max(4, int(rule_w / ADVANCE))
     return (
-        f'<tspan x="{x_of(0)}" fill="{esc(t["muted"])}" class="section" font-size="13.5">'
+        f'<tspan x="{PANEL_X}" fill="{esc(t["muted"])}" class="section">'
         f"{esc(clean_label)}</tspan>"
-        f'<tspan x="{x_of(len(clean_label) + 1.5)}" fill="{esc(t["frame"])}" '
-        f'textLength="{round(rule_cols * ADVANCE, 1)}" lengthAdjust="spacingAndGlyphs">'
-        f'{"─" * rule_cols}</tspan>'
+        f'<tspan x="{rule_x}" fill="{esc(t["frame"])}" '
+        f'textLength="{rule_w}" lengthAdjust="spacingAndGlyphs">'
+        f'{"─" * rule_chars}</tspan>'
     )
 
 
@@ -254,13 +259,13 @@ def bar(
     label: str, pct: float, colour: str, t: dict[str, str], baseline: float
 ) -> tuple[str, str]:
     """Render a language name, percentage, and proportional progress bar."""
-    display_label = truncate(label, 16)
+    display_label = truncate(label, 15)
     label_row = row_of(
         (1, display_label, t["text"]),
-        (19, fmt_pct(pct), t["muted"]),
+        (18.5, fmt_pct(pct), t["muted"]),
     )
-    track_x = x_of(26.5)
-    track_w = round(RIGHT_EDGE - track_x - 8, 1)
+    track_x = x_of(25.0)
+    track_w = round(RIGHT_EDGE - track_x, 1)
     fill_w = max(4.0, track_w * min(100.0, max(0.0, pct)) / 100.0)
     top = round(baseline - 7.5, 1)
     gfx = (
@@ -367,23 +372,23 @@ def render(
     # Profile ----------------------------------------------------------------
     text_row(section("profile", t), height=23)
     for k, v in cfg["profile"].items():
-        text_row(kv(k, truncate(v, 40), 15, t))
+        text_row(kv(k, truncate(v, 40), 12, t))
 
     # Tech Stack -------------------------------------------------------------
     text_row(section("tech stack", t), height=23, dy=13)
     for item in cfg["skills"]:
         text_row(row_of((0, item["label"], t["key"])), height=20, size=16.5)
-        text_row(indent(truncate(item["value"], 54), t), height=22, size=16.0)
+        text_row(indent(truncate(item["value"], 52), t), height=22, size=16.0)
 
     # GitHub -----------------------------------------------------------------
     text_row(section("github", t), height=23, dy=13)
     text_row(
         kv("Public Repos", fmt(stats.get("repos")), 19, t)
-        + kv("Stars", fmt(stats.get("stars")), 46, t, key_col=28)
+        + kv("Stars", fmt(stats.get("stars")), 44, t, key_col=28)
     )
     text_row(
         kv("Followers", fmt(stats.get("followers")), 19, t)
-        + kv("Following", fmt(stats.get("following")), 46, t, key_col=28)
+        + kv("Following", fmt(stats.get("following")), 44, t, key_col=28)
     )
     contrib_val = (
         f'{fmt(stats["contributions"])} (1y)'
@@ -393,10 +398,10 @@ def render(
     latest_push = stats.get("latest_push") or "n/a"
     text_row(
         kv("Contributions", contrib_val, 19, t)
-        + kv("Last Push", latest_push, 46, t, key_col=28)
+        + kv("Last Push", latest_push, 44, t, key_col=28)
     )
     recent_repo = stats.get("recent_repo") or "n/a"
-    text_row(kv("Recent Repo", truncate(recent_repo, 38), 19, t))
+    text_row(kv("Recent Repo", truncate(recent_repo, 36), 19, t))
 
     # Top Languages ----------------------------------------------------------
     text_row(section("top languages", t), height=23, dy=13)
@@ -414,10 +419,10 @@ def render(
     projects = stats.get("selected_projects") or []
     if projects:
         for proj in projects[: cfg["projects"].get("max_display", 4)]:
-            p_name = truncate(proj["name"], 16)
-            p_desc = truncate(proj["description"], 50)
+            p_name = truncate(proj["name"], 15)
+            p_desc = truncate(proj["description"], 48)
             p_url = proj.get("url")
-            dots = max(2, 19 - len(p_name) - 2)
+            dots = max(2, 20 - len(p_name) - 2)
             row_markup = (
                 row_of((0, p_name, t["value"]))
                 + leaders(len(p_name), dots, t)
@@ -697,7 +702,7 @@ def fetch_repos_rest(
         full_name = repo["full_name"]
         cached_entry = existing_cache.get(full_name, {})
         lang_map: dict[str, int] = {}
-        if not repo.get("fork") and int(repo.get("size") or 0) > 0:
+        if not repo.get("fork"):
             try:
                 lang_map = github_get(repo["languages_url"], tok)
             except Exception as exc:
@@ -828,7 +833,11 @@ def collect_stats(cfg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         for lang_name, colour in (repo.get("language_colors") or {}).items():
             colours[lang_name] = colour
 
-    active_repos = [r for r in non_fork_repos if int(r.get("size") or 0) > 0]
+    active_repos = [
+        r
+        for r in non_fork_repos
+        if r["name"].lower() != login.lower() and int(r.get("size") or 0) > 0
+    ]
     active_repos.sort(key=lambda r: r.get("pushed_at") or "", reverse=True)
     if active_repos:
         latest = active_repos[0]
