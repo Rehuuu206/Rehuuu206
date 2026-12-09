@@ -1,32 +1,32 @@
 {
   "updated": "2026-12-09",
-  "repos": 4,
+  "repos": 5,
   "stars": 1,
   "followers": 3,
-  "following": 6,
-  "contributions": 11,
+  "following": 5,
+  "contributions": 13,
   "latest_push": "2026-11-03",
   "recent_repo": "RevenueAI (TypeScript)",
   "langs": [
     [
       "TypeScript",
-      97.86,
+      93.94,
       "#3178c6"
     ],
     [
+      "Python",
+      4.28,
+      "#3572A5"
+    ],
+    [
       "CSS",
-      1.27,
+      1.22,
       "#663399"
     ],
     [
       "HTML",
-      0.39,
+      0.38,
       "#e34c26"
-    ],
-    [
-      "Python",
-      0.29,
-      "#3572A5"
     ],
     [
       "JavaScript",
@@ -56,5 +56,5 @@
       "url": "https://github.com/Rehuuu206/portfolio07"
     }
   ],
-  "source": "rest"
+  "source": "graphql"
 }
