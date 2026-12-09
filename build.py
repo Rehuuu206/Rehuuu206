@@ -1,22 +1,24 @@
 """Render dark_mode.svg and light_mode.svg for Rehan Mulla's GitHub profile card.
 
-Preserves the two-column terminal showcase layout (ASCII portrait on the left,
-live developer command-centre dashboard on the right) while separating personal
-configuration (profile_config.json) from SVG rendering and GitHub API collection.
+Preserves the canonical two-column terminal card layout (ASCII portrait on the
+left, terminal developer dashboard on the right) with personal configuration
+separated into profile_config.json.
 
 Usage:
-    python build.py            # fetch live GitHub stats & render SVGs
+    python build.py            # fetch live stats (uses GITHUB_TOKEN / ACCESS_TOKEN if set)
     python build.py --offline  # render from cache/stats.json without API calls
-    python build.py --sample   # render sample preview into preview/
+    python build.py --sample   # render sample numbers into preview/
 """
 
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -36,7 +38,7 @@ README_FILE = ROOT / "README.md"
 API_BASE = "https://api.github.com"
 
 # ---------------------------------------------------------------------------
-# Canvas & Typography Constants
+# Canvas & Typography Constants (matching canonical layout)
 # ---------------------------------------------------------------------------
 W, H = 1240, 960
 DIVIDER_X = 596
@@ -51,8 +53,8 @@ PANEL_W = 590
 RIGHT_EDGE = PANEL_X + PANEL_W
 PAD_TOP = 34
 
-BODY = 17.5
-ADVANCE = BODY * 0.605
+BODY = 19.5
+ADVANCE = BODY * 0.55
 ROW = 22.5
 
 STYLE = """@font-face {{
@@ -63,7 +65,7 @@ STYLE = """@font-face {{
 }}
 text, tspan {{ white-space: pre; }}
 a {{ text-decoration: none; }}
-.section {{ letter-spacing: 2.0px; }}
+.section {{ letter-spacing: 2.6px; }}
 @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
 .cursor {{ animation: blink 1.1s steps(1, end) infinite; }}
 @keyframes pulse {{ 0%, 100% {{ opacity: .35; }} 50% {{ opacity: 1; }} }}
@@ -102,17 +104,14 @@ INVALID_XML_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # Helpers & Configuration
 # ---------------------------------------------------------------------------
 def sanitize(text: Any) -> str:
-    """Convert any value to XML-safe plain text."""
     return INVALID_XML_RE.sub("", str(text if text is not None else ""))
 
 
 def esc(text: Any) -> str:
-    """Escape text for safe insertion into XML/SVG elements and attributes."""
     return xml_escape(sanitize(text), {'"': "&quot;", "'": "&apos;"})
 
 
 def truncate(text: str, max_chars: int) -> str:
-    """Truncate text cleanly with an ellipsis so it never overflows the SVG panel."""
     clean = " ".join(sanitize(text).split())
     if len(clean) <= max_chars:
         return clean
@@ -120,25 +119,40 @@ def truncate(text: str, max_chars: int) -> str:
 
 
 def fmt(n: int | None) -> str:
-    """Format integer counts or return 'n/a' when unavailable."""
     if n is None:
         return "n/a"
     return f"{n:,}"
 
 
 def fmt_pct(pct: float) -> str:
-    """Format language percentage accurately without collapsing small values to 0%."""
-    if pct < 0.1 and pct > 0:
-        return "<0.1%"
-    return f"{pct:.1f}%"
+    if 0 < pct < 1.0:
+        return "<1%"
+    return f"{pct:.0f}%"
+
+
+def uptime_from_birthday(birthday_iso: str, today: date | None = None) -> str:
+    """Compute exact age string (Xy Ym Zd) from ISO YYYY-MM-DD birthday."""
+    birth = date.fromisoformat(birthday_iso)
+    today = today or date.today()
+    years = today.year - birth.year
+    months = today.month - birth.month
+    days = today.day - birth.day
+    if days < 0:
+        months -= 1
+        prev_month = today.month - 1 or 12
+        prev_year = today.year if today.month > 1 else today.year - 1
+        days += calendar.monthrange(prev_year, prev_month)[1]
+    if months < 0:
+        years -= 1
+        months += 12
+    return f"{years}y {months}m {days}d"
 
 
 def load_config(path: Path = CONFIG_FILE) -> dict[str, Any]:
-    """Load and validate profile_config.json."""
     if not path.exists():
         raise FileNotFoundError(f"Configuration file not found: {path}")
     cfg = json.loads(path.read_text(encoding="utf-8"))
-    required = ("identity", "profile", "skills", "projects", "contact", "themes")
+    required = ("identity", "about", "stack", "projects", "contact", "themes")
     missing = [key for key in required if key not in cfg]
     if missing:
         raise ValueError(f"Missing required config sections: {', '.join(missing)}")
@@ -149,12 +163,8 @@ def load_config(path: Path = CONFIG_FILE) -> dict[str, Any]:
 # ASCII Portrait Rendering
 # ---------------------------------------------------------------------------
 def load_art(invert: bool = False) -> list[str]:
-    """Load ascii.txt preserving indentation and spacing; return fallback if missing."""
     if not ASCII_FILE.exists():
-        return [
-            "ascii.txt not found",
-            "Place your ASCII portrait in ascii.txt",
-        ]
+        return ["ascii.txt not found", "Place your ASCII portrait in ascii.txt"]
     raw = ASCII_FILE.read_text(encoding="utf-8", errors="replace")
     rows = [line.rstrip("\r\n") for line in raw.splitlines()]
     while rows and not rows[-1].strip():
@@ -167,7 +177,7 @@ def load_art(invert: bool = False) -> list[str]:
 
 
 def art_geometry(rows: list[str]) -> tuple[float, float]:
-    """Fit ASCII portrait cleanly inside left pane (width and full height)."""
+    """Fit ASCII portrait inside left pane without overflowing tile or divider."""
     max_cols = max((len(r) for r in rows), default=1)
     n_rows = max(len(rows), 1)
     char_advance_ratio = 0.605
@@ -177,13 +187,11 @@ def art_geometry(rows: list[str]) -> tuple[float, float]:
         return DEFAULT_ART_SIZE, DEFAULT_ART_LEADING
     font_size = min(DEFAULT_ART_SIZE, ART_MAX_W / max(max_cols * char_advance_ratio, 1.0))
     leading = ART_MAX_H / max(n_rows - 1, 1)
-    # Keep portrait cell aspect natural (1.25x..1.65x of font_size) while filling height
     leading = max(font_size * 1.25, min(leading, font_size * 1.65))
     return round(font_size, 2), round(leading, 2)
 
 
 def art_block(rows: list[str], colour: str) -> str:
-    """Render the ASCII portrait rows as positioned <tspan> elements."""
     font_size, leading = art_geometry(rows)
     spans = []
     y = float(ART_Y)
@@ -199,14 +207,13 @@ def art_block(rows: list[str], colour: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Terminal Panel Primitives
+# Panel Primitives (matching canonical layout)
 # ---------------------------------------------------------------------------
 def x_of(col: float) -> float:
     return round(PANEL_X + col * ADVANCE, 2)
 
 
 def row_of(*segments: tuple[float, str, str]) -> str:
-    """Render multiple (column, text, colour) segments on one text baseline."""
     return "".join(
         f'<tspan x="{x_of(col)}" fill="{esc(colour)}">{esc(text)}</tspan>'
         for col, text, colour in segments
@@ -215,7 +222,6 @@ def row_of(*segments: tuple[float, str, str]) -> str:
 
 
 def leaders(col: float, count: int, t: dict[str, str]) -> str:
-    """Dot run pinned to exact column width so values align across monospace fonts."""
     if count <= 0:
         return ""
     return (
@@ -226,7 +232,6 @@ def leaders(col: float, count: int, t: dict[str, str]) -> str:
 
 
 def kv(key: str, value: str, value_col: int, t: dict[str, str], key_col: int = 0) -> str:
-    """Render a terminal key......value pair."""
     dots = max(2, value_col - key_col - len(key) - 2)
     return (
         row_of((key_col, key, t["key"]))
@@ -236,43 +241,31 @@ def kv(key: str, value: str, value_col: int, t: dict[str, str], key_col: int = 0
 
 
 def section(label: str, t: dict[str, str]) -> str:
-    """Render a section heading followed by a panel-width horizontal rule."""
     clean_label = label.upper()
-    label_w = len(clean_label) * (ADVANCE + 2.0) + 10.0
-    rule_x = round(PANEL_X + label_w, 1)
-    rule_w = max(24.0, round(RIGHT_EDGE - rule_x, 1))
-    rule_chars = max(4, int(rule_w / ADVANCE))
+    cols = (PANEL_W / ADVANCE) - len(clean_label) - 4
     return (
-        f'<tspan x="{PANEL_X}" fill="{esc(t["muted"])}" class="section">'
-        f"{esc(clean_label)}</tspan>"
-        f'<tspan x="{rule_x}" fill="{esc(t["frame"])}" '
-        f'textLength="{rule_w}" lengthAdjust="spacingAndGlyphs">'
-        f'{"─" * rule_chars}</tspan>'
+        row_of((0, clean_label, t["muted"]))
+        + f'<tspan x="{x_of(len(clean_label) + 2)}" fill="{esc(t["frame"])}" '
+        f'textLength="{round(cols * ADVANCE, 1)}" lengthAdjust="spacingAndGlyphs">'
+        f'{"─" * int(cols)}</tspan>'
     )
 
 
-def indent(text: str, t: dict[str, str], col: float = 1.0) -> str:
-    return row_of((col, text, t["value"]))
+def indent(text: str, t: dict[str, str]) -> str:
+    return row_of((1, text, t["value"]))
 
 
 def bar(
     label: str, pct: float, colour: str, t: dict[str, str], baseline: float
 ) -> tuple[str, str]:
-    """Render a language name, percentage, and proportional progress bar."""
-    display_label = truncate(label, 15)
-    label_row = row_of(
-        (1, display_label, t["text"]),
-        (18.5, fmt_pct(pct), t["muted"]),
-    )
-    track_x = x_of(25.0)
-    track_w = round(RIGHT_EDGE - track_x, 1)
+    label_row = row_of((1, truncate(label, 16), t["text"]), (21, fmt_pct(pct), t["text"]))
+    track_x = x_of(25)
+    track_w = 250
     fill_w = max(4.0, track_w * min(100.0, max(0.0, pct)) / 100.0)
-    top = round(baseline - 7.5, 1)
+    top = round(baseline - 8, 1)
     gfx = (
-        f'<rect x="{track_x}" y="{top}" width="{track_w}" height="6.5" rx="3.25" '
-        f'fill="{esc(t["track"])}"/>'
-        f'<rect x="{track_x}" y="{top}" width="{round(fill_w, 1)}" height="6.5" rx="3.25" '
-        f'fill="{esc(colour)}"/>'
+        f'<rect x="{track_x}" y="{top}" width="{track_w}" height="7" rx="3.5" fill="{esc(t["track"])}"/>'
+        f'<rect x="{track_x}" y="{top}" width="{round(fill_w, 1)}" height="7" rx="3.5" fill="{esc(colour)}"/>'
     )
     return label_row, gfx
 
@@ -280,17 +273,14 @@ def bar(
 def badge(
     prefix: str, text: str, x: float, y: float, t: dict[str, str], href: str | None = None
 ) -> tuple[str, float]:
-    """Render a compact terminal pill badge with optional hyperlink."""
-    char_w = 7.4
-    width = round((len(prefix) + len(text)) * char_w + 24, 1)
+    width = (len(prefix) + len(text)) * 7.55 + 26
     inner = (
         f'<g transform="translate(0, {round(y, 1)})">'
-        f'<rect x="{round(x, 1)}" y="0" width="{width}" height="26" rx="6" '
+        f'<rect x="{round(x, 1)}" y="0" width="{round(width, 1)}" height="27" rx="7" '
         f'fill="{esc(t["badge"])}" stroke="{esc(t["frame"])}"/>'
-        f'<text x="{round(x + 12, 1)}" y="17.5" font-size="11.5" font-family="inherit">'
-        f'<tspan fill="{esc(t["accent"])}" font-weight="600">{esc(prefix)}</tspan>'
-        f'<tspan fill="{esc(t["text"])}">{esc(text)}</tspan>'
-        f"</text></g>"
+        f'<text x="{round(x + 13, 1)}" y="18.5" font-size="12" font-family="inherit">'
+        f'<tspan fill="{esc(t["accent"])}">{esc(prefix)}</tspan>'
+        f'<tspan fill="{esc(t["text"])}">{esc(text)}</tspan></text></g>'
     )
     if href:
         return f'<a href="{esc(href)}" target="_blank">{inner}</a>', width
@@ -303,9 +293,9 @@ def badge(
 def render(
     theme_name: str, stats: dict[str, Any], cfg: dict[str, Any], light_art: str = "tile"
 ) -> str:
-    """Render a complete dark or light SVG profile card."""
     t = cfg["themes"][theme_name]
     identity = cfg["identity"]
+    about = cfg["about"]
     contact = cfg["contact"]
 
     tile = ""
@@ -314,159 +304,146 @@ def render(
     if theme_name == "light":
         if light_art == "flip":
             invert = True
-            art_colour = t["art"]
+            art_colour = "#57606a"
         elif light_art == "ink":
-            art_colour = t["art"]
+            art_colour = "#3d444d"
         else:
             tile = (
-                f'<rect x="20" y="20" width="{DIVIDER_X - 38}" height="{H - 40}" rx="12" '
-                f'fill="{esc(t.get("art_tile", "#070b14"))}" stroke="{esc(t["frame"])}" stroke-opacity=".9"/>'
+                f'<rect x="22" y="22" width="{DIVIDER_X - 40}" height="{H - 44}" rx="12" '
+                f'fill="{esc(t.get("art_tile", "#0d1117"))}" stroke="{esc(t["frame"])}" stroke-opacity=".9"/>'
             )
-            art_colour = t.get("art_tile_text", "#8fa8c8")
+            art_colour = t.get("art_tile_text", "#8b949e")
 
     art = load_art(invert=invert)
     panel: list[str] = []
     graphics: list[str] = []
     y = float(PAD_TOP)
 
-    def text_row(
-        markup: str, height: float = ROW, dy: float = 0.0, size: float = BODY
-    ) -> None:
+    def text_row(markup: str, height: float = ROW, dy: float = 0.0) -> None:
         nonlocal y
         y += dy
-        panel.append(
-            f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="{size}">{markup}</text>'
-        )
+        panel.append(f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="{BODY}">{markup}</text>')
         y += height
 
     # Header -----------------------------------------------------------------
-    y += 18
-    name_str = identity["name"]
-    meta_str = f"  @{identity['username']} · {identity['location']}"
-    panel.append(
-        f'<text x="{PANEL_X}" y="{round(y, 2)}">'
-        f'<tspan font-size="21" font-weight="700" fill="{esc(t["value"])}">{esc(name_str)}</tspan>'
-        f'<tspan font-size="13" fill="{esc(t["muted"])}">{esc(meta_str)}</tspan>'
-        f"</text>"
-    )
-    panel.append(
-        f'<text x="{RIGHT_EDGE}" y="{round(y, 2)}" font-size="11.5" fill="{esc(t["muted"])}" '
-        f'text-anchor="end">updated {esc(stats["updated"])}</text>'
-    )
     y += 24
     panel.append(
-        f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="13.5" font-weight="600" '
-        f'fill="{esc(t["accent"])}">{esc(identity["headline"])}</text>'
+        f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="14" fill="{esc(t["muted"])}">'
+        f'{esc(identity["header_meta"])}</text>'
     )
-    y += 23
     panel.append(
-        f'<circle cx="{round(PANEL_X + 4, 1)}" cy="{round(y - 4.2, 1)}" r="4" '
+        f'<text x="{x_of(53)}" y="{round(y, 2)}" font-size="12" fill="{esc(t["muted"])}" '
+        f'text-anchor="end">synced {esc(stats["updated"])}</text>'
+    )
+    y += 20
+    panel.append(
+        f'<circle cx="{round(PANEL_X + 4, 1)}" cy="{round(y - 4.6, 1)}" r="4" '
         f'fill="{esc(t["cursor"])}" class="dot"/>'
     )
     panel.append(
-        f'<text x="{round(PANEL_X + 15, 1)}" y="{round(y, 2)}" font-size="12.5" '
-        f'fill="{esc(t["text"])}">{esc(identity["status"])}</text>'
+        f'<text x="{round(PANEL_X + 15, 1)}" y="{round(y, 2)}" font-size="13" fill="{esc(t["value"])}">'
+        f'{esc(identity["status"])}</text>'
     )
-    y += 26
+    y += 14
 
-    # Profile ----------------------------------------------------------------
-    text_row(section("profile", t), height=23)
-    for k, v in cfg["profile"].items():
-        text_row(kv(k, truncate(v, 40), 12, t))
+    # SYSTEM -----------------------------------------------------------------
+    text_row(section("system", t), height=20, dy=4)
+    text_row(kv("OS", about["os"], 26, t))
+    text_row(kv("Uptime", stats["age"], 26, t))
+    text_row(kv("Host", about["host"], 26, t))
+    text_row(kv("Kernel", about["kernel"], 26, t))
+    ide_text = about["ide"]
+    if len(ide_text) > 27 and ", " in ide_text:
+        ide_main, _, ide_last = ide_text.rpartition(", ")
+        text_row(kv("IDE", f"{ide_main},", 26, t))
+        text_row(indent(ide_last, t))
+    else:
+        text_row(kv("IDE", ide_text, 26, t))
 
-    # Tech Stack -------------------------------------------------------------
-    text_row(section("tech stack", t), height=23, dy=13)
-    for item in cfg["skills"]:
-        text_row(row_of((0, item["label"], t["key"])), height=20, size=16.5)
-        text_row(indent(truncate(item["value"], 52), t), height=22, size=16.0)
+    # STACK ------------------------------------------------------------------
+    text_row(section("stack", t), height=20, dy=12)
+    for item in cfg["stack"]:
+        text_row(row_of((0, item["label"], t["key"])))
+        text_row(indent(truncate(item["value"], 48), t))
 
-    # GitHub -----------------------------------------------------------------
-    text_row(section("github", t), height=23, dy=13)
+    # GITHUB -----------------------------------------------------------------
+    text_row(section("github", t), height=20, dy=12)
+    contrib_str = fmt(stats.get("contributions"))
+    streak_str = f'{stats["streak"]}d' if stats.get("streak") is not None else "n/a"
+    best_str = f'{stats["best"]}d' if stats.get("best") is not None else "n/a"
     text_row(
-        kv("Public Repos", fmt(stats.get("repos")), 19, t)
-        + kv("Stars", fmt(stats.get("stars")), 44, t, key_col=28)
+        kv("Repositories", fmt(stats.get("repos")), 19, t)
+        + kv("Contributions", contrib_str, 43, t, key_col=26)
     )
     text_row(
-        kv("Followers", fmt(stats.get("followers")), 19, t)
-        + kv("Following", fmt(stats.get("following")), 44, t, key_col=28)
+        kv("Commits", fmt(stats.get("commits")), 19, t)
+        + kv("Streak", streak_str, 43, t, key_col=26)
     )
-    contrib_val = (
-        f'{fmt(stats["contributions"])} (1y)'
-        if stats.get("contributions") is not None
-        else "n/a"
-    )
-    latest_push = stats.get("latest_push") or "n/a"
+    text_row(kv("Lines of code", fmt(stats.get("loc")), 19, t))
+    loc_add = stats.get("loc_add")
+    loc_del = stats.get("loc_del")
+    added = f"+{fmt(loc_add)}" if loc_add is not None else "+n/a"
+    removed = f"-{fmt(loc_del)}" if loc_del is not None else "-n/a"
     text_row(
-        kv("Contributions", contrib_val, 19, t)
-        + kv("Last Push", latest_push, 44, t, key_col=28)
+        f'<tspan x="{x_of(1)}" fill="{esc(t["green"])}">{esc(added)}</tspan>'
+        f'<tspan dx="12" fill="{esc(t["red"])}">{esc(removed)}</tspan>'
+        + kv("best streak", best_str, 43, t, key_col=26),
+        height=18,
     )
-    recent_repo = stats.get("recent_repo") or "n/a"
-    text_row(kv("Recent Repo", truncate(recent_repo, 36), 19, t))
 
-    # Top Languages ----------------------------------------------------------
-    text_row(section("top languages", t), height=23, dy=13)
+    # TOP LANGUAGES ----------------------------------------------------------
+    text_row(section("top languages", t), height=20, dy=12)
     langs = stats.get("langs") or []
-    if langs:
-        for lang_name, pct, colour in langs[:5]:
-            label_row, gfx = bar(lang_name, float(pct), colour, t, baseline=y)
-            text_row(label_row, height=22.0, size=16.5)
-            graphics.append(gfx)
-    else:
-        text_row(indent("No language data available yet", t), height=22, size=16.0)
+    for name, pct, colour in langs[:5]:
+        label_row, gfx = bar(name, float(pct), colour, t, baseline=y)
+        text_row(label_row, height=21)
+        graphics.append(gfx)
 
-    # Projects ---------------------------------------------------------------
-    text_row(section("projects", t), height=23, dy=13)
+    # BUILDING ---------------------------------------------------------------
+    text_row(section("building", t), height=20, dy=12)
     projects = stats.get("selected_projects") or []
-    if projects:
-        for proj in projects[: cfg["projects"].get("max_display", 4)]:
-            p_name = truncate(proj["name"], 15)
-            p_desc = truncate(proj["description"], 48)
-            p_url = proj.get("url")
-            dots = max(2, 20 - len(p_name) - 2)
-            row_markup = (
-                row_of((0, p_name, t["value"]))
-                + leaders(len(p_name), dots, t)
-                + f'<tspan x="{x_of(20)}" fill="{esc(t["muted"])}" font-size="13">'
-                f"{esc(p_desc)}</tspan>"
+    for proj in projects[: cfg["projects"].get("max_display", 4)]:
+        p_name = truncate(proj["name"], 17)
+        p_blurb = truncate(proj["description"], 40)
+        p_url = proj.get("url")
+        dots = max(2, 22 - len(p_name) - 3)
+        markup = (
+            row_of((0, p_name, t["text"]))
+            + leaders(len(p_name) + 1.0, dots, t)
+            + f'<tspan x="{x_of(23)}" fill="{esc(t["muted"])}" font-size="13">{esc(p_blurb)}</tspan>'
+        )
+        if p_url:
+            panel.append(
+                f'<a href="{esc(p_url)}" target="_blank">'
+                f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="{BODY}">{markup}</text></a>'
             )
-            if p_url:
-                panel.append(
-                    f'<a href="{esc(p_url)}" target="_blank">'
-                    f'<text x="{PANEL_X}" y="{round(y, 2)}" font-size="{BODY}">{row_markup}</text>'
-                    f"</a>"
-                )
-                y += 23.0
-            else:
-                text_row(row_markup, height=23.0)
-    else:
-        text_row(indent("No public repositories found", t), height=23.0, size=16.0)
+            y += 22
+        else:
+            text_row(markup, height=22)
 
-    # Contact ----------------------------------------------------------------
-    text_row(section("contact", t), height=22, dy=13)
+    # CONTACT ----------------------------------------------------------------
+    text_row(section("contact", t), height=20, dy=12)
     y += 4
-    email_href = (
-        f"mailto:{contact['email']}" if contact.get("email_confirmed") else None
-    )
-    badge_specs = [
-        ("gh:", contact["github"], contact["github_url"]),
-        ("in:", contact["linkedin"], contact["linkedin_url"]),
-        ("@ ", contact["email"], email_href),
-    ]
+    email_href = f"mailto:{contact['email']}" if contact.get("email_confirmed") else None
     bx = float(PANEL_X)
     by = y
-    for prefix, label, href in badge_specs:
-        est_w = (len(prefix) + len(label)) * 7.4 + 24
+    for prefix, text, href in (
+        ("gh:", contact["github"], contact["github_url"]),
+        ("in:", contact["linkedin"], contact["linkedin_url"]),
+        ("@", contact["email"], email_href),
+    ):
+        est_w = (len(prefix) + len(text)) * 7.55 + 26
         if bx > PANEL_X and bx + est_w > RIGHT_EDGE:
             bx = float(PANEL_X)
             by += 32
-        markup, width = badge(prefix, label, bx, by, t, href=href)
+        markup, width = badge(prefix, text, bx, by, t, href=href)
         graphics.append(markup)
         bx += width + 8
 
     # Footer -----------------------------------------------------------------
     foot_y = H - 28
     panel.append(
-        f'<text x="{PANEL_X}" y="{foot_y}" font-size="12.5" fill="{esc(t["muted"])}">'
+        f'<text x="{PANEL_X}" y="{foot_y}" font-size="13" fill="{esc(t["muted"])}">'
         f'<tspan>{esc(identity["footer_prompt"])}</tspan>'
         f'<tspan dx="7" fill="{esc(t["cursor"])}" class="cursor">█</tspan></text>'
     )
@@ -478,10 +455,10 @@ def render(
         f"<style>\n{STYLE.format()}</style>",
         f'<rect width="{W}" height="{H}" rx="18" fill="{esc(t["bg"])}"/>',
         f'<rect x="12" y="12" width="{W - 24}" height="{H - 24}" rx="14" fill="none" '
-        f'stroke="{esc(t["frame"])}" stroke-opacity=".8"/>',
+        f'stroke="{esc(t["frame"])}" stroke-opacity=".6"/>',
         tile,
         art_block(art, art_colour),
-        f'<path d="M{DIVIDER_X} 40V{H - 40}" stroke="{esc(t["frame"])}" stroke-opacity=".75"/>',
+        f'<path d="M{DIVIDER_X} 40V{H - 40}" stroke="{esc(t["frame"])}" stroke-opacity=".55"/>',
         *panel,
         *graphics,
         "</svg>",
@@ -492,7 +469,6 @@ def render(
 
 
 def validate_svg(svg_text: str) -> None:
-    """Ensure generated SVG is well-formed XML and stays within canvas bounds."""
     root = ET.fromstring(svg_text)
     if not root.tag.endswith("svg"):
         raise ValueError(f"Unexpected root tag: {root.tag}")
@@ -504,7 +480,7 @@ def validate_svg(svg_text: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# GitHub API Client (Live Stats + Repository Discovery)
+# GitHub API Client
 # ---------------------------------------------------------------------------
 def get_token() -> str | None:
     return os.getenv("ACCESS_TOKEN") or os.getenv("GITHUB_TOKEN")
@@ -521,7 +497,6 @@ def api_headers(tok: str | None) -> dict[str, str]:
 
 
 def github_get(url: str, tok: str | None, params: dict | None = None) -> Any:
-    """GET GitHub REST endpoint with clear rate-limit and HTTP error handling."""
     resp = requests.get(url, headers=api_headers(tok), params=params, timeout=30)
     if resp.status_code in (403, 429):
         remaining = resp.headers.get("X-RateLimit-Remaining")
@@ -537,7 +512,6 @@ def github_get(url: str, tok: str | None, params: dict | None = None) -> Any:
 
 
 def github_graphql(query: str, variables: dict[str, Any], tok: str) -> dict[str, Any]:
-    """POST GraphQL query to GitHub API."""
     resp = requests.post(
         f"{API_BASE}/graphql",
         json={"query": query, "variables": variables},
@@ -557,7 +531,6 @@ PROFILE_QUERY = """
 query ($login: String!) {
   user(login: $login) {
     followers { totalCount }
-    following { totalCount }
     repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC) {
       totalCount
       nodes {
@@ -571,6 +544,7 @@ query ($login: String!) {
         pushedAt
         stargazerCount
         primaryLanguage { name }
+        defaultBranchRef { target { ... on Commit { history { totalCount } } } }
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
           edges { size node { name color } }
         }
@@ -586,11 +560,41 @@ query ($login: String!) {
     contributionsCollection {
       contributionCalendar {
         totalContributions
+        weeks { contributionDays { date contributionCount } }
       }
     }
   }
 }
 """
+
+HISTORY_QUERY = """
+query ($owner: String!, $name: String!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { target { ... on Commit {
+      history(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        edges { node { additions deletions author { user { login } } } }
+      }
+    } } }
+  }
+}
+"""
+
+
+def streak_stats(days: list[tuple[str, int]]) -> tuple[int, int]:
+    ordered = sorted(days)
+    if ordered and ordered[-1][0] == date.today().isoformat() and not ordered[-1][1]:
+        ordered = ordered[:-1]
+    best = run = 0
+    for _, count in ordered:
+        run = run + 1 if count else 0
+        best = max(best, run)
+    current = 0
+    for _, count in reversed(ordered):
+        if not count:
+            break
+        current += 1
+    return current, best
 
 
 def top_languages(
@@ -600,23 +604,26 @@ def top_languages(
     if total <= 0:
         return []
     return [
-        [name, round(size * 100.0 / total, 2), colours.get(name) or LANG_COLOURS.get(name, "#3b82f6")]
+        [name, round(size * 100.0 / total, 2), colours.get(name) or LANG_COLOURS.get(name, "#58a6ff")]
         for name, size in sorted(sizes.items(), key=lambda item: (-item[1], item[0]))[:take]
     ]
 
 
-def contributions_public(login: str, tok: str | None) -> int | None:
-    """Fetch 1-year public contribution count via GraphQL (if allowed) or public calendar."""
+def contributions_public(login: str, tok: str | None) -> tuple[int | None, int | None, int | None]:
     if tok:
         try:
-            data = github_graphql(CONTRIB_QUERY, {"login": login}, tok)
-            return int(
-                data["user"]["contributionsCollection"]["contributionCalendar"][
-                    "totalContributions"
-                ]
-            )
+            calendar_data = github_graphql(CONTRIB_QUERY, {"login": login}, tok)["user"][
+                "contributionsCollection"
+            ]["contributionCalendar"]
+            days = [
+                (day["date"], day["contributionCount"])
+                for week in calendar_data["weeks"]
+                for day in week["contributionDays"]
+            ]
+            current, best = streak_stats(days)
+            return int(calendar_data["totalContributions"]), current, best
         except Exception as exc:
-            print(f"contributions via GraphQL unavailable ({exc}); checking public page", file=sys.stderr)
+            print(f"contributions via GraphQL unavailable ({exc}); scraping public calendar", file=sys.stderr)
 
     try:
         page = requests.get(
@@ -640,17 +647,77 @@ def contributions_public(login: str, tok: str | None) -> int | None:
             match = re.match(r"^(\d+|No) contributions?", text.strip())
             counts[cid] = int(match.group(1)) if match and match.group(1).isdigit() else 0
         if ids:
-            return sum(counts.get(cid, 0) for cid in ids.values())
-        heading = re.search(r"([\d,]+)\s+contributions?\s+in the last year", html, re.I)
-        if heading:
-            return int(heading.group(1).replace(",", ""))
+            days = [(when, counts.get(cid, 0)) for when, cid in ids.items()]
+            current, best = streak_stats(days)
+            return sum(count for _, count in days), current, best
     except Exception as exc:
         print(f"public contributions unavailable ({exc})", file=sys.stderr)
-    return None
+    return None, None, None
+
+
+def repo_lines_graphql(
+    owner: str, name: str, login: str, tok: str, head: int, cache: dict[str, Any]
+) -> dict[str, int]:
+    key = f"{owner}/{name}"
+    old = cache.get(key) or {}
+    if head and old.get("head") == head and "commits" in old:
+        return {
+            "head": head,
+            "commits": int(old["commits"]),
+            "add": int(old.get("add", 0)),
+            "del": int(old.get("del", 0)),
+        }
+    commits = add = dele = 0
+    cursor = None
+    while True:
+        data = github_graphql(
+            HISTORY_QUERY, {"owner": owner, "name": name, "cursor": cursor}, tok
+        )
+        branch = data["repository"]["defaultBranchRef"]
+        if branch is None:
+            break
+        hist = branch["target"]["history"]
+        for edge in hist["edges"]:
+            node = edge["node"]
+            user = (node.get("author") or {}).get("user") or {}
+            if user.get("login", "").lower() == login.lower():
+                commits += 1
+                add += int(node["additions"])
+                dele += int(node["deletions"])
+        if not hist["pageInfo"]["hasNextPage"]:
+            break
+        cursor = hist["pageInfo"]["endCursor"]
+    return {"head": head, "commits": commits, "add": add, "del": dele}
+
+
+def repo_lines_rest(owner: str, name: str, login: str, tok: str | None) -> dict[str, int]:
+    payload = None
+    for attempt in range(3):
+        resp = requests.get(
+            f"{API_BASE}/repos/{owner}/{name}/stats/contributors",
+            headers=api_headers(tok),
+            timeout=30,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            break
+        if resp.status_code != 202:
+            raise RuntimeError(f"HTTP {resp.status_code}")
+        time.sleep(2**attempt)
+    if not isinstance(payload, list):
+        raise RuntimeError("stats still computing")
+    mine = [
+        c for c in payload if ((c.get("author") or {}).get("login") or "").lower() == login.lower()
+    ]
+    return {
+        "head": 0,
+        "commits": sum(int(c["total"]) for c in mine),
+        "add": sum(int(week["a"]) for c in mine for week in c["weeks"]),
+        "del": sum(int(week["d"]) for c in mine for week in c["weeks"]),
+    }
 
 
 def fetch_repos_graphql(login: str, tok: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Fetch user profile counts and public repos via GraphQL."""
     user = github_graphql(PROFILE_QUERY, {"login": login}, tok)["user"]
     repos: list[dict[str, Any]] = []
     for node in user["repositories"]["nodes"]:
@@ -662,6 +729,8 @@ def fetch_repos_graphql(login: str, tok: str) -> tuple[dict[str, Any], list[dict
             for edge in node["languages"]["edges"]
             if edge["node"]["color"]
         }
+        branch = node["defaultBranchRef"]
+        head = branch["target"]["history"]["totalCount"] if branch else 0
         repos.append(
             {
                 "name": node["name"],
@@ -676,12 +745,12 @@ def fetch_repos_graphql(login: str, tok: str) -> tuple[dict[str, Any], list[dict
                 "language": (node.get("primaryLanguage") or {}).get("name"),
                 "languages": lang_map,
                 "language_colors": lang_colors,
+                "head": int(head),
             }
         )
     user_meta = {
         "public_repos": int(user["repositories"]["totalCount"]),
         "followers": int(user["followers"]["totalCount"]),
-        "following": int(user["following"]["totalCount"]),
         "source": "graphql",
     }
     return user_meta, repos
@@ -690,7 +759,6 @@ def fetch_repos_graphql(login: str, tok: str) -> tuple[dict[str, Any], list[dict
 def fetch_repos_rest(
     login: str, tok: str | None, existing_cache: dict[str, Any]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Fetch user profile counts and public repos via REST API with per-repo cache fallback."""
     user_data = github_get(f"{API_BASE}/users/{login}", tok)
     raw_repos = github_get(
         f"{API_BASE}/users/{login}/repos",
@@ -722,19 +790,18 @@ def fetch_repos_rest(
                 "language": repo.get("language"),
                 "languages": lang_map,
                 "language_colors": {},
+                "head": int(cached_entry.get("head") or 0),
             }
         )
     user_meta = {
         "public_repos": int(user_data.get("public_repos", len(repos))),
         "followers": int(user_data.get("followers", 0)),
-        "following": int(user_data.get("following", 0)),
         "source": "rest",
     }
     return user_meta, repos
 
 
 def select_projects(repos: list[dict[str, Any]], cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """Select meaningful, non-duplicate public repositories with factual descriptions."""
     login = cfg["identity"]["username"].lower()
     proj_cfg = cfg["projects"]
     featured = [name.lower() for name in proj_cfg.get("featured", [])]
@@ -761,17 +828,14 @@ def select_projects(repos: list[dict[str, Any]], cfg: dict[str, Any]) -> list[di
         seen.add(key)
 
         raw_desc = (repo.get("description") or "").strip()
-        if raw_desc:
-            desc = raw_desc
-        elif key in desc_overrides:
+        if key in desc_overrides:
             desc = desc_overrides[key]
+        elif raw_desc:
+            desc = raw_desc
         elif repo.get("language"):
             desc = f"{repo['language']} project"
         else:
             desc = "Public repository"
-
-        if repo.get("stars", 0) > 0:
-            desc = f"{desc} · {repo['stars']}★"
 
         candidates.append(
             {
@@ -806,7 +870,6 @@ def select_projects(repos: list[dict[str, Any]], cfg: dict[str, Any]) -> list[di
 
 
 def collect_stats(cfg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Collect real GitHub profile stats, languages, and projects."""
     login = cfg["identity"]["username"]
     tok = get_token()
     existing_repo_cache = (
@@ -827,61 +890,93 @@ def collect_stats(cfg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     non_fork_repos = [r for r in repos if not r.get("fork")]
     sizes: dict[str, int] = {}
     colours: dict[str, str] = {}
-    for repo in non_fork_repos:
-        for lang_name, size in (repo.get("languages") or {}).items():
-            sizes[lang_name] = sizes.get(lang_name, 0) + int(size)
-        for lang_name, colour in (repo.get("language_colors") or {}).items():
-            colours[lang_name] = colour
-
-    active_repos = [
-        r
-        for r in non_fork_repos
-        if r["name"].lower() != login.lower() and int(r.get("size") or 0) > 0
-    ]
-    active_repos.sort(key=lambda r: r.get("pushed_at") or "", reverse=True)
-    if active_repos:
-        latest = active_repos[0]
-        latest_push = (latest.get("pushed_at") or "")[:10] or None
-        recent_lang = f" ({latest['language']})" if latest.get("language") else ""
-        recent_repo = f"{latest['name']}{recent_lang}"
-    else:
-        latest_push = None
-        recent_repo = None
-
-    stars_total = sum(int(r.get("stars") or 0) for r in non_fork_repos)
-    contributions = contributions_public(login, tok)
-    selected_projects = select_projects(repos, cfg)
+    commits_total = loc_add_total = loc_del_total = 0
+    have_commit_stats = False
 
     now_date = date.today().isoformat()
+    repo_cache_payload: dict[str, Any] = {}
+
+    for repo in repos:
+        full_name = repo["full_name"]
+        owner, repo_name = full_name.split("/", 1)
+        cached_entry = existing_repo_cache.get(full_name) or {}
+
+        if not repo.get("fork"):
+            for lang_name, size in (repo.get("languages") or {}).items():
+                sizes[lang_name] = sizes.get(lang_name, 0) + int(size)
+            for lang_name, colour in (repo.get("language_colors") or {}).items():
+                colours[lang_name] = colour
+
+            line_stats = None
+            try:
+                if user_meta["source"] == "graphql" and tok:
+                    line_stats = repo_lines_graphql(
+                        owner, repo_name, login, tok, repo.get("head", 0), existing_repo_cache
+                    )
+                else:
+                    line_stats = repo_lines_rest(owner, repo_name, login, tok)
+            except Exception as exc:
+                if "commits" in cached_entry:
+                    line_stats = {
+                        "head": cached_entry.get("head", 0),
+                        "commits": cached_entry["commits"],
+                        "add": cached_entry.get("add", 0),
+                        "del": cached_entry.get("del", 0),
+                    }
+                    print(f"  {full_name}: reusing cached commit stats ({exc})", file=sys.stderr)
+                else:
+                    print(f"  {full_name}: commit stats unavailable ({exc})", file=sys.stderr)
+
+            if line_stats is not None:
+                have_commit_stats = True
+                commits_total += line_stats["commits"]
+                loc_add_total += line_stats["add"]
+                loc_del_total += line_stats["del"]
+        else:
+            line_stats = None
+
+        entry = {
+            "name": repo["name"],
+            "description": repo["description"],
+            "url": repo["url"],
+            "fork": repo["fork"],
+            "archived": repo["archived"],
+            "size": repo["size"],
+            "pushed_at": repo["pushed_at"],
+            "stars": repo["stars"],
+            "language": repo["language"],
+            "languages": repo["languages"],
+            "fetched_at": now_date,
+        }
+        if line_stats is not None:
+            entry.update(line_stats)
+        elif "commits" in cached_entry:
+            entry["head"] = cached_entry.get("head", 0)
+            entry["commits"] = cached_entry["commits"]
+            entry["add"] = cached_entry.get("add", 0)
+            entry["del"] = cached_entry.get("del", 0)
+        repo_cache_payload[full_name] = entry
+
+    stars_total = sum(int(r.get("stars") or 0) for r in non_fork_repos)
+    contributions, streak, best = contributions_public(login, tok)
+    selected_projects = select_projects(repos, cfg)
+
     stats = {
         "updated": now_date,
+        "age": uptime_from_birthday(cfg["identity"]["birthday"]),
         "repos": user_meta["public_repos"],
         "stars": stars_total,
         "followers": user_meta["followers"],
-        "following": user_meta["following"],
         "contributions": contributions,
-        "latest_push": latest_push,
-        "recent_repo": recent_repo,
+        "streak": streak,
+        "best": best,
+        "commits": commits_total if have_commit_stats else None,
+        "loc_add": loc_add_total if have_commit_stats else None,
+        "loc_del": loc_del_total if have_commit_stats else None,
+        "loc": (loc_add_total - loc_del_total) if have_commit_stats else None,
         "langs": top_languages(sizes, colours),
         "selected_projects": selected_projects,
         "source": user_meta["source"],
-    }
-
-    repo_cache_payload = {
-        r["full_name"]: {
-            "name": r["name"],
-            "description": r["description"],
-            "url": r["url"],
-            "fork": r["fork"],
-            "archived": r["archived"],
-            "size": r["size"],
-            "pushed_at": r["pushed_at"],
-            "stars": r["stars"],
-            "language": r["language"],
-            "languages": r["languages"],
-            "fetched_at": now_date,
-        }
-        for r in repos
     }
     return stats, repo_cache_payload
 
@@ -890,29 +985,37 @@ def collect_stats(cfg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
 # Sample Data & Cache Loading
 # ---------------------------------------------------------------------------
 def build_sample_stats(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic sample dataset for preview rendering without touching live cache."""
     username = cfg["identity"]["username"]
     return {
         "updated": date.today().isoformat(),
-        "repos": 4,
+        "age": uptime_from_birthday(cfg["identity"]["birthday"]),
+        "repos": 5,
         "stars": 1,
         "followers": 3,
-        "following": 6,
-        "contributions": 11,
-        "latest_push": "2026-11-03",
-        "recent_repo": "RevenueAI (TypeScript)",
+        "contributions": 15,
+        "streak": 1,
+        "best": 1,
+        "commits": 12,
+        "loc_add": 4200,
+        "loc_del": 310,
+        "loc": 3890,
         "langs": [
-            ["TypeScript", 97.86, "#3178c6"],
-            ["CSS", 1.27, "#663399"],
-            ["HTML", 0.39, "#e34c26"],
-            ["Python", 0.29, "#3572A5"],
+            ["TypeScript", 93.94, "#3178c6"],
+            ["Python", 4.28, "#3572A5"],
+            ["CSS", 1.22, "#663399"],
+            ["HTML", 0.38, "#e34c26"],
             ["JavaScript", 0.18, "#f1e05a"],
         ],
         "selected_projects": [
             {
                 "name": "RevenueAI",
-                "description": "Next.js + TypeScript web project",
+                "description": "Next.js + TypeScript web app",
                 "url": f"https://github.com/{username}/RevenueAI",
+            },
+            {
+                "name": "truckmanagement",
+                "description": "React + TypeScript + Python app",
+                "url": f"https://github.com/{username}/truckmanagement",
             },
             {
                 "name": "OSTEO",
@@ -920,13 +1023,8 @@ def build_sample_stats(cfg: dict[str, Any]) -> dict[str, Any]:
                 "url": f"https://github.com/{username}/OSTEO",
             },
             {
-                "name": "truckmanagement",
-                "description": "React + TypeScript + Python web app · 1★",
-                "url": f"https://github.com/{username}/truckmanagement",
-            },
-            {
                 "name": "portfolio07",
-                "description": "React + TypeScript + Supabase site",
+                "description": "React + TypeScript + Supabase",
                 "url": f"https://github.com/{username}/portfolio07",
             },
         ],
@@ -935,12 +1033,12 @@ def build_sample_stats(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_offline_stats(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Load cached stats safely, rebuilding project selection from cache/repos.json if present."""
     if not STATS_CACHE.exists():
         raise FileNotFoundError(
             f"Offline cache missing ({STATS_CACHE}). Run `python build.py` first or use `--sample`."
         )
     stats = json.loads(STATS_CACHE.read_text(encoding="utf-8"))
+    stats["age"] = uptime_from_birthday(cfg["identity"]["birthday"])
     if REPO_CACHE.exists():
         repo_cache = json.loads(REPO_CACHE.read_text(encoding="utf-8"))
         cached_repos = [
@@ -953,7 +1051,6 @@ def load_offline_stats(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def stamp_readme(version: str) -> None:
-    """Update SVG cache-busting query string in README.md."""
     if not README_FILE.exists():
         return
     text = README_FILE.read_text(encoding="utf-8")
@@ -974,21 +1071,13 @@ def main() -> int:
         description="Generate dark_mode.svg and light_mode.svg GitHub profile cards."
     )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--offline",
-        action="store_true",
-        help="Render from cache/stats.json without making GitHub API requests",
-    )
-    mode.add_argument(
-        "--sample",
-        action="store_true",
-        help="Render deterministic sample card into preview/ without modifying cache or README",
-    )
+    mode.add_argument("--offline", action="store_true", help="use cache/stats.json only")
+    mode.add_argument("--sample", action="store_true", help="fake numbers, write to preview/")
     parser.add_argument(
         "--light-art",
         default="tile",
         choices=["tile", "flip", "ink"],
-        help="How the ASCII portrait is rendered on the light card",
+        help="how the portrait is drawn on the light card",
     )
     args = parser.parse_args()
 
@@ -1037,8 +1126,8 @@ def main() -> int:
         stamp_readme(stats["updated"])
 
     print(
-        f"Rendered {out_dir} ({stats.get('repos', 0)} public repos, "
-        f"{stats.get('stars', 0)} stars, source={stats.get('source', 'unknown')})"
+        f"rendered {out_dir} ({stats.get('repos', 0)} repos, "
+        f"commits={stats.get('commits', 'n/a')}, source={stats.get('source', 'unknown')})"
     )
     return 0
 

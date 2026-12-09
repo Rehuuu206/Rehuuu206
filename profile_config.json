@@ -2,38 +2,41 @@
   "identity": {
     "name": "Rehan Mulla",
     "username": "Rehuuu206",
-    "headline": "Full-Stack Developer | AI/ML Enthusiast | Entrepreneur",
-    "positioning": "Developer + Startup Founder",
-    "location": "India",
-    "status": "Building practical software · exploring AI/ML & startups",
-    "footer_prompt": "rehan@github:~$ building real-world software"
+    "birthday": "2006-10-07",
+    "header_meta": "BE AIML · Bengaluru, India",
+    "status": "shipping RevenueAI & exploring AI/ML",
+    "footer_prompt": "built with code, caffeine & curiosity"
   },
-  "profile": {
-    "Role": "Developer + Startup Founder",
-    "Focus": "Full-Stack Dev, AI/ML & Automation",
-    "About": "Building practical technology products"
+  "about": {
+    "os": "Windows 11, iOS 27",
+    "host": "SSCE Bangalore",
+    "kernel": "BE AIML",
+    "ide": "VS Code, Antigravity"
   },
-  "skills": [
+  "stack": [
     {
-      "label": "Languages",
-      "value": "TypeScript, JavaScript, Python, HTML, CSS"
+      "label": "Languages.Programming",
+      "value": "Python, Java, C, JavaScript, TypeScript"
     },
     {
-      "label": "Frontend & Backend",
-      "value": "React, Next.js, Node.js, Supabase"
+      "label": "Languages.Computer",
+      "value": "HTML, CSS, React, Node.js, Supabase, SQL"
     },
     {
-      "label": "Exploring",
-      "value": "Java, C, SQL · AI/ML & Automation"
+      "label": "Languages.Real",
+      "value": "English, Hindi, Kannada"
     },
     {
-      "label": "Interests",
-      "value": "AI, ML, Full-Stack Dev, Software Eng, Startups"
+      "label": "Hobbies",
+      "value": "AI/ML, full-stack, startups"
     }
   ],
   "projects": {
     "featured": [
-      "RevenueAI"
+      "RevenueAI",
+      "truckmanagement",
+      "OSTEO",
+      "portfolio07"
     ],
     "exclude": [
       "MATLYNX"
@@ -41,9 +44,10 @@
     "include_forks": false,
     "max_display": 4,
     "descriptions": {
-      "RevenueAI": "Next.js + TypeScript web project",
-      "truckmanagement": "React + TypeScript + Python web app",
-      "portfolio07": "React + TypeScript + Supabase site"
+      "RevenueAI": "Next.js + TypeScript web app",
+      "truckmanagement": "React + TypeScript + Python app",
+      "OSTEO": "Osteoarthritis",
+      "portfolio07": "React + TypeScript + Supabase"
     }
   },
   "contact": {
@@ -51,40 +55,41 @@
     "github_url": "https://github.com/Rehuuu206",
     "linkedin": "rehan-mulla-279717271",
     "linkedin_url": "https://www.linkedin.com/in/rehan-mulla-279717271",
-    "email": "your.email@example.com",
-    "email_confirmed": false
+    "email": "rehanmulla206@gmail.com",
+    "email_confirmed": true
   },
   "themes": {
     "dark": {
-      "bg": "#070b14",
-      "surface": "#0d1526",
-      "frame": "#1e3357",
-      "text": "#f0f6fc",
-      "key": "#79c0ff",
-      "value": "#ffffff",
-      "muted": "#8b9ec2",
-      "accent": "#3b82f6",
-      "track": "#13213c",
-      "badge": "#0d1526",
-      "art": "#8fa8c8",
-      "art_tile": "#070b14",
-      "cursor": "#60a5fa"
+      "bg": "#0d1117",
+      "frame": "#30363d",
+      "text": "#c9d1d9",
+      "key": "#ffa657",
+      "value": "#a5d6ff",
+      "muted": "#6e7681",
+      "green": "#3fb950",
+      "red": "#f85149",
+      "accent": "#58a6ff",
+      "track": "#21262d",
+      "badge": "#161b22",
+      "art": "#8b949e",
+      "cursor": "#3fb950"
     },
     "light": {
-      "bg": "#ffffff",
-      "surface": "#f1f5f9",
-      "frame": "#cbd5e1",
-      "text": "#0f172a",
-      "key": "#1e3a8a",
-      "value": "#020617",
-      "muted": "#475569",
-      "accent": "#2563eb",
-      "track": "#e2e8f0",
-      "badge": "#f8fafc",
-      "art": "#334155",
-      "art_tile": "#070b14",
-      "art_tile_text": "#8fa8c8",
-      "cursor": "#2563eb"
+      "bg": "#f6f8fa",
+      "frame": "#d0d7de",
+      "text": "#1f2328",
+      "key": "#953800",
+      "value": "#0a3069",
+      "muted": "#6e7781",
+      "green": "#1a7f37",
+      "red": "#cf222e",
+      "accent": "#0969da",
+      "track": "#eaeef2",
+      "badge": "#ffffff",
+      "art": "#57606a",
+      "art_tile": "#0d1117",
+      "art_tile_text": "#8b949e",
+      "cursor": "#1a7f37"
     }
   }
 }
