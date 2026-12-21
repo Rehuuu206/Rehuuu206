@@ -3,9 +3,9 @@
 <p align="center">
   <a href="https://github.com/Rehuuu206">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="dark_mode.svg?v=2026-12-20">
-      <source media="(prefers-color-scheme: light)" srcset="light_mode.svg?v=2026-12-20">
-      <img alt="Rehan Mulla (@Rehuuu206) GitHub Profile Dashboard" src="dark_mode.svg?v=2026-12-20" width="100%">
+      <source media="(prefers-color-scheme: dark)" srcset="dark_mode.svg?v=2026-12-21">
+      <source media="(prefers-color-scheme: light)" srcset="light_mode.svg?v=2026-12-21">
+      <img alt="Rehan Mulla (@Rehuuu206) GitHub Profile Dashboard" src="dark_mode.svg?v=2026-12-21" width="100%">
     </picture>
   </a>
 </p>

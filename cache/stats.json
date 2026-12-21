@@ -1,35 +1,35 @@
 {
-  "updated": "2026-12-20",
-  "age": "20y 2m 13d",
-  "repos": 5,
-  "stars": 1,
+  "updated": "2026-12-21",
+  "age": "20y 2m 14d",
+  "repos": 6,
+  "stars": 2,
   "followers": 3,
-  "contributions": 16,
+  "contributions": 41,
   "streak": 0,
-  "best": 1,
-  "commits": 11,
-  "loc_add": 43563,
-  "loc_del": 722,
-  "loc": 42841,
+  "best": 3,
+  "commits": 28,
+  "loc_add": 67907,
+  "loc_del": 5176,
+  "loc": 62731,
   "langs": [
     [
       "TypeScript",
-      93.63,
+      94.35,
       "#3178c6"
     ],
     [
       "Python",
-      4.6,
+      3.04,
       "#3572A5"
     ],
     [
       "CSS",
-      1.22,
+      2.08,
       "#663399"
     ],
     [
       "HTML",
-      0.38,
+      0.35,
       "#e34c26"
     ],
     [
